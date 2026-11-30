@@ -160,18 +160,75 @@ PF_GROUP = {1: "vishal", 2: "lakshmi", 3: "lakshmi", 4: "vishal_us"}
 TELEGRAM_ALERT_GROUPS = {"lakshmi", "vishal_us"}
 PF_NAME = {1: "Vishal", 2: "Lakshmi", 3: "Abinaya", 4: "Vishal US"}
 
+# VISHAL'S OWN GROUP (30-Nov-2026, Vishal: "just do the stocks that are exclusive
+# to mine ... rather than double-sending the same message on multiple groups").
+# The "vishal" group receives alerts ONLY for his HOLDINGS that Lakshmi's group
+# does not already cover (not held by Lakshmi/Abinaya, not on their watchlist).
+# His book's watchlist never routes there: "Watchlist, we will maintain it on
+# Lakshmi itself." Everything Lakshmi's group sees stays there, unchanged.
+# Switched on only when the group's chat id is configured — an unconfigured
+# "vishal" must never fall back to the default chat (Lakshmi's group).
+try:
+    from notify import chat_for_group as _chat_for_group
+    if _chat_for_group("vishal"):
+        TELEGRAM_ALERT_GROUPS.add("vishal")
+except Exception:
+    pass
+
+_COVER = {"at": 0.0, "set": None}
+COVER_TTL_SECS = 300
+
+
+def _lakshmi_covered(client):
+    """Tickers held or watched by any Lakshmi-group portfolio (5-min cache, so the
+    60s poller doesn't add two queries a minute). None if the read fails."""
+    if _COVER["set"] is not None and time.time() - _COVER["at"] < COVER_TTL_SECS:
+        return _COVER["set"]
+    lak = {p for p, g in PF_GROUP.items() if g == "lakshmi"}
+    try:
+        names = [r["stock_name"] for r in
+                 client.table("holdings").select("stock_name, portfolio_id").execute().data or []
+                 if int(r.get("portfolio_id") or 1) in lak]
+        names += [r["stock_name"] for r in
+                  client.table("watchlist").select("stock_name, portfolio_id").execute().data or []
+                  if int(r.get("portfolio_id") or 1) in lak]
+    except Exception as ex:
+        print(f"⚠️ [routing] could not read Lakshmi's holdings/watchlist: {ex}")
+        return None
+    cov = {t for t in (extract_yf_ticker(n) for n in names) if t}
+    _COVER.update(at=time.time(), set=cov)
+    return cov
+
+
+def route_group(pf, stock_name, client, watch: bool = False):
+    """Owner group for one holding/watchlist row, or None when it must not route.
+    'vishal': holdings only, and only names Lakshmi's group doesn't already get.
+    If Lakshmi's lists can't be read, send anyway (a duplicate beats a lost alert)."""
+    grp = PF_GROUP.get(int(pf or 1), "vishal")
+    if grp != "vishal":
+        return grp
+    if watch:
+        return None
+    cov = _lakshmi_covered(client)
+    if cov is not None and extract_yf_ticker(stock_name) in cov:
+        return None
+    return grp
+
 
 def chat_id_for_group(group: str):
     """Telegram destination per owner group: the default TELEGRAM_CHAT_ID group
     for Lakshmi + Abinaya; the US Portfolio Alerts group for "vishal_us"
-    (26-Sep-2026, routing lives in notify.GROUP_CHAT_IDS)."""
+    (26-Sep-2026, routing lives in notify.GROUP_CHAT_IDS). Vishal's own group has
+    NO fallback: without its id it gets nothing, never Lakshmi's chat."""
     import os as _os
     try:
         from notify import chat_for_group
         override = chat_for_group(group)
     except Exception:
         override = None
-    return override or _os.environ.get("TELEGRAM_CHAT_ID")
+    if override:
+        return override
+    return None if group == "vishal" else _os.environ.get("TELEGRAM_CHAT_ID")
 
 
 def extract_yf_ticker(name: str):
@@ -264,7 +321,9 @@ def check_watchlist_entries(client, price_fn=None):
             continue
         exch, sym = m.group(1), m.group(2).strip()
         ticker = f"{sym}.NS" if exch == "XNSE" else f"{sym}.BO"
-        grp = PF_GROUP.get(int(r.get("portfolio_id", 1)), "vishal")
+        grp = route_group(r.get("portfolio_id", 1), r.get("stock_name"), client, watch=True)
+        if grp is None:
+            continue
         e = by_ticker.setdefault(ticker, {"name": short_name(r["stock_name"]),
                                           "groups": {}, })
         ge = e["groups"].setdefault(grp, {"pfs": [], "targets": []})
@@ -389,7 +448,9 @@ def check_holding_adds(client, price_fn=None):
         if not ticker:
             continue
         pf = int(r.get("portfolio_id", 1))
-        grp = PF_GROUP.get(pf, "vishal")
+        grp = route_group(pf, r["stock_name"], client)
+        if grp is None:
+            continue
         e = by_ticker.setdefault(ticker, {"name": short_name(r["stock_name"]), "groups": {}})
         e["groups"].setdefault(grp, {"pfs": []})["pfs"].append(pf)
 
@@ -497,7 +558,9 @@ def check_risk_stops(client, prices: dict):
         if not t:
             continue
         pf = int(h.get("portfolio_id", 1))
-        grp = PF_GROUP.get(pf, "vishal")
+        grp = route_group(pf, h["stock_name"], client)
+        if grp is None:
+            continue
         try:
             cost = float(h.get("purchase_cost") or 0) or None
         except (TypeError, ValueError):
@@ -585,8 +648,11 @@ def check_wema_touch(client, prices: dict):
         if not t:
             continue
         pf = int(h.get("portfolio_id", 1))
+        grp = route_group(pf, h["stock_name"], client)
+        if grp is None:
+            continue
         e = by_ticker.setdefault(t, {"name": short_name(h["stock_name"]), "groups": {}})
-        e["groups"].setdefault(PF_GROUP.get(pf, "vishal"), []).append(pf)
+        e["groups"].setdefault(grp, []).append(pf)
 
     msgs_by_group, to_log = {}, []
     for ticker, e in by_ticker.items():
@@ -722,7 +788,9 @@ def check_support_touch(client, prices: dict):
             continue
         exch, sym = m.group(1), m.group(2).strip()
         ticker = f"{sym}.NS" if exch == "XNSE" else f"{sym}.BO"
-        grp = PF_GROUP.get(int(r.get("portfolio_id", 1)), "vishal")
+        grp = route_group(r.get("portfolio_id", 1), r.get("stock_name"), client, watch=True)
+        if grp is None:
+            continue
         e = by_ticker.setdefault(ticker, {"name": short_name(r["stock_name"]), "groups": {}})
         e["groups"].setdefault(grp, []).append(int(r.get("portfolio_id", 1)))
 
@@ -801,7 +869,9 @@ def check_ema5_touch(client, prices: dict):
             continue
         exch, sym = m.group(1), m.group(2).strip()
         ticker = f"{sym}.NS" if exch == "XNSE" else f"{sym}.BO"
-        grp = PF_GROUP.get(int(r.get("portfolio_id", 1)), "vishal")
+        grp = route_group(r.get("portfolio_id", 1), r.get("stock_name"), client, watch=True)
+        if grp is None:
+            continue
         e = by_ticker.setdefault(ticker, {"name": short_name(r["stock_name"]), "groups": {}})
         e["groups"].setdefault(grp, []).append(int(r.get("portfolio_id", 1)))
 
@@ -1177,7 +1247,7 @@ def run_states():
         if not ticker or _gap_hold(client, ticker):
             continue
         pf = int(h.get("portfolio_id", 1))
-        group = PF_GROUP.get(pf, "vishal")
+        group = route_group(pf, h["stock_name"], client)   # None = state stored, no alert
         if ticker not in state_cache:
             try:
                 state_cache[ticker] = signals.current_state(ticker)
@@ -1191,7 +1261,7 @@ def run_states():
 
         state = d["state"]
         old = prev.get((ticker, pf))
-        if old != state and state in ALERT_WORTHY:
+        if group is not None and old != state and state in ALERT_WORTHY:
             # Aggregate per (group, ticker): one alert per stock per group,
             # even when multiple household portfolios hold it.
             key = (group, ticker)
@@ -1210,7 +1280,8 @@ def run_states():
         # days. A stock that's already traded 0.8x a full week's average by
         # Tuesday morning is pacing at 2x -- that's the signal. Threshold 2.0.
         vr = d.get("vol_ratio")
-        if vr is not None and not pd.isna(vr) and d["state"] not in ("NO DATA", "INSUFFICIENT DATA"):
+        if (group is not None and vr is not None and not pd.isna(vr)
+                and d["state"] not in ("NO DATA", "INSUFFICIENT DATA")):
             elapsed = min(datetime.utcnow().weekday() + 1, 5)  # Mon=1 .. Fri=5
             pace = float(vr) * 5.0 / elapsed
             if pace >= 2.0:
@@ -2998,7 +3069,10 @@ def run_filings(nse_only: bool = False):
         watch = []
 
     scope = {}   # sym -> {exch, company, name, groups:set}
-    def _add(nm, pf):
+    def _add(nm, pf, watch=False):
+        grp = route_group(pf, nm, client, watch=watch)
+        if grp is None:
+            return
         m = re.search(r"\((X(?:NSE|BOM)):([^)]+)\)", str(nm))
         if not m:
             return
@@ -3007,11 +3081,11 @@ def run_filings(nse_only: bool = False):
             "exch": exch,
             "company": re.sub(r"\s*\(X(?:NSE|BOM):[^)]+\)\s*$", "", str(nm)).strip(),
             "name": short_name(nm), "groups": set()})
-        e["groups"].add(PF_GROUP.get(int(pf or 1), "vishal"))
+        e["groups"].add(grp)
     for _, h in holdings.iterrows():
         _add(h["stock_name"], h.get("portfolio_id", 1))
     for r in watch:
-        _add(r.get("stock_name"), r.get("portfolio_id", 1))
+        _add(r.get("stock_name"), r.get("portfolio_id", 1), watch=True)
     if not scope:
         return
 
@@ -3325,9 +3399,11 @@ def run_deals():
         watch = []
 
     nse_scope, bse_scope = {}, {}   # symbol / scrip-code -> {name, groups:set}
-    def add(nm, pf):
+    def add(nm, pf, watch=False):
         s_ = str(nm)
-        grp = PF_GROUP.get(int(pf or 1), "vishal")
+        grp = route_group(pf, nm, client, watch=watch)
+        if grp is None:
+            return
         mn = re.search(r"\(XNSE:([^)]+)\)", s_)
         mb = re.search(r"\(XBOM:([^)]+)\)", s_)
         if mn:
@@ -3342,7 +3418,7 @@ def run_deals():
     for _, h in holdings.iterrows():
         add(h["stock_name"], h.get("portfolio_id", 1))
     for r in watch:
-        add(r.get("stock_name"), r.get("portfolio_id", 1))
+        add(r.get("stock_name"), r.get("portfolio_id", 1), watch=True)
     if not nse_scope and not bse_scope:
         return
 

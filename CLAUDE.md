@@ -215,6 +215,18 @@ or one person's alert can suppress another's.
 (alerts.py) — Vishal (portfolio 1, "vishal" group) opted OUT; his data still shows
 on his dashboard and he can get the email digest, but no Telegram. So an alert
 scoped only to the "vishal" group is computed then dropped at the send gate.
+**VISHAL'S OWN INDIA GROUP (30-Nov-2026, Vishal: "just do the stocks that are exclusive to
+mine ... rather than double-sending").** `alerts.route_group` is the single routing rule at
+every holding/watchlist→group mapping (states, volume, adds, stops, 10wEMA, watchlist
+entries/support/5EMA, filings, deals): the "vishal" group gets ONLY his HOLDINGS that
+Lakshmi's group doesn't already cover (not held by pf2/pf3, not on their watchlist); pf1's
+watchlist never routes ("Watchlist, we will maintain it on Lakshmi itself"). States are still
+computed and stored for every pf1 row, only the alert is skipped. The group is switched on
+only when `notify.GROUP_CHAT_IDS["vishal"]` (env `TELEGRAM_CHAT_ID_VISHAL`) is set, and
+`chat_id_for_group("vishal")` NEVER falls back to the default chat (Lakshmi's group). If
+Lakshmi's lists can't be read it routes anyway (a duplicate beats a lost alert). Morning
+brief/levels, shareholding alerts and the digest teaser stay Lakshmi-only; Vishal's digest
+stays email.
 **This is exactly why filings must union ALL holders' groups per symbol** — a
 stock held by both Vishal and Lakshmi must not be scoped to {vishal} alone (that
 was the 23-Jul filings bug: Vishal's holdings row processed first → Lakshmi
