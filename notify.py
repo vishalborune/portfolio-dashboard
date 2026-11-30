@@ -58,11 +58,12 @@ def _chunk_message(text: str, max_len: int = TG_MAX_LEN) -> list:
 #   "setups"    -> "New Stock Setups" group (scanner.py stock-picking setups, 01-Nov-2026).
 #                  A plain group: if Telegram upgrades it to a supergroup the id
 #                  changes to -100…, and sends fail until this is updated.
-#   "vishal"    -> Vishal's own India group (30-Nov-2026): only his EXCLUSIVE holdings
+#   "vishal"    -> "Vishal Portfolio Alerts" group (30-Nov-2026): only his EXCLUSIVE holdings
 #                  (see alerts.route_group). Empty = his alerts stay off, and they
-#                  NEVER fall back to the default (Lakshmi's) chat.
+#                  NEVER fall back to the default (Lakshmi's) chat. A plain group: if
+#                  Telegram upgrades it to a supergroup the id changes to -100….
 GROUP_CHAT_IDS = {
-    "vishal": os.environ.get("TELEGRAM_CHAT_ID_VISHAL", ""),
+    "vishal": os.environ.get("TELEGRAM_CHAT_ID_VISHAL", "-5218769622"),
     "vishal_us": os.environ.get("TELEGRAM_CHAT_ID_US", "-1004304585068"),
     "setups": os.environ.get("TELEGRAM_CHAT_ID_SETUPS", "-5153372612"),
 }
