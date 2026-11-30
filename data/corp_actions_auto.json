@@ -1,5 +1,12 @@
 [
 {
+"ticker": "AFIL.NS",
+"ex": "2025-04-17",
+"factor": 10.0,
+"subject": "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/- Per Share",
+"source": "NSE"
+},
+{
 "ticker": "SHARDAMOTR.NS",
 "ex": "2025-07-04",
 "factor": 2.0,
