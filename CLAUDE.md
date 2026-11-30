@@ -215,7 +215,7 @@ or one person's alert can suppress another's.
 (alerts.py) — Vishal (portfolio 1, "vishal" group) opted OUT; his data still shows
 on his dashboard and he can get the email digest, but no Telegram. So an alert
 scoped only to the "vishal" group is computed then dropped at the send gate.
-**VISHAL'S OWN INDIA GROUP (30-Nov-2026, Vishal: "just do the stocks that are exclusive to
+**VISHAL'S OWN INDIA GROUP "Vishal Portfolio Alerts", chat -5218769622 (30-Nov-2026, Vishal: "just do the stocks that are exclusive to
 mine ... rather than double-sending").** `alerts.route_group` is the single routing rule at
 every holding/watchlist→group mapping (states, volume, adds, stops, 10wEMA, watchlist
 entries/support/5EMA, filings, deals): the "vishal" group gets ONLY his HOLDINGS that
@@ -372,9 +372,10 @@ real file for it (it had skipped Sunday's Muhurat session for a name added the d
 (and the same overlay in `_fetch_daily`) keeps Yahoo only for weeks/days before our first stored one
 (our first week can be partial, so Yahoo keeps it). Yahoo's weekly rows are Monday-labelled, ours
 W-FRI, so they're mapped to the Friday before merging. After it: digest vs NSE file = Rs 0 on all
-three books. **Telegram coverage for Vishal-only holdings:** 13 of his names are on Lakshmi's
-watchlist (pf2) purely so their alerts reach the group (notes say so); a NEW Vishal-only buy is not
-added automatically. NOTE: Lehar is held by two people under two identifiers (XBOM:532829 =
+three books. **Telegram coverage for Vishal-only holdings:** since 30-Nov-2026 they go to his own
+"Vishal Portfolio Alerts" group (-5218769622) automatically, a new buy included (see `route_group`).
+The 13 "so alerts reach the group" rows were removed from Lakshmi's watchlist that day (backup
+`outputs/watchlist_pf2_backup_2026-11-30.json`) — don't re-add Vishal holdings there for coverage. NOTE: Lehar is held by two people under two identifiers (XBOM:532829 =
 Vishal, XBOM:LEHAR = Abinaya) — different portfolios, so not a duplicate.
 
 ## The benchmark (Lakshmi's rule: beat the index by 2-5+ pts or stop)
