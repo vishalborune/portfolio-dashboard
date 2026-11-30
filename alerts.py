@@ -160,12 +160,17 @@ PF_GROUP = {1: "vishal", 2: "lakshmi", 3: "lakshmi", 4: "vishal_us"}
 TELEGRAM_ALERT_GROUPS = {"lakshmi", "vishal_us"}
 PF_NAME = {1: "Vishal", 2: "Lakshmi", 3: "Abinaya", 4: "Vishal US"}
 
-# VISHAL'S OWN GROUP (30-Nov-2026, Vishal: "just do the stocks that are exclusive
-# to mine ... rather than double-sending the same message on multiple groups").
-# The "vishal" group receives alerts ONLY for his HOLDINGS that Lakshmi's group
-# does not already cover (not held by Lakshmi/Abinaya, not on their watchlist).
-# His book's watchlist never routes there: "Watchlist, we will maintain it on
-# Lakshmi itself." Everything Lakshmi's group sees stays there, unchanged.
+# VISHAL'S OWN GROUP "Vishal Portfolio Alerts" (30-Nov-2026). One copy of every alert,
+# never the same message in both groups. Rules for the "vishal" group:
+#   * his HOLDINGS get position alerts (state, volume, add zone, 10wEMA, loss stop)
+#     unless Lakshmi or Abinaya also HOLD the stock — then Lakshmi's group already
+#     sends the same state/volume alerts. Lakshmi merely WATCHING it does not
+#     suppress them (Vishal, 30-Nov: "When I have it in my portfolio, let the
+#     portfolio alerts keep coming through");
+#   * his own WATCHLIST gets watchlist alerts unless Lakshmi's group holds or
+#     watches the stock ("two watchlists": each group gets its own);
+#   * FILINGS and DEALS are not position-specific, so they go once: to Lakshmi's
+#     group when it holds or watches the stock, otherwise to his (news=True).
 # Switched on only when the group's chat id is configured — an unconfigured
 # "vishal" must never fall back to the default chat (Lakshmi's group).
 try:
@@ -175,42 +180,47 @@ try:
 except Exception:
     pass
 
-_COVER = {"at": 0.0, "set": None}
+_COVER = {"at": 0.0, "val": None}
 COVER_TTL_SECS = 300
 
 
 def _lakshmi_covered(client):
-    """Tickers held or watched by any Lakshmi-group portfolio (5-min cache, so the
-    60s poller doesn't add two queries a minute). None if the read fails."""
-    if _COVER["set"] is not None and time.time() - _COVER["at"] < COVER_TTL_SECS:
-        return _COVER["set"]
+    """(held, watched): tickers Lakshmi-group portfolios hold / watch. 5-min cache,
+    so the 60s poller doesn't add two queries a minute. None if the read fails."""
+    if _COVER["val"] is not None and time.time() - _COVER["at"] < COVER_TTL_SECS:
+        return _COVER["val"]
     lak = {p for p, g in PF_GROUP.items() if g == "lakshmi"}
     try:
-        names = [r["stock_name"] for r in
-                 client.table("holdings").select("stock_name, portfolio_id").execute().data or []
+        hold = [r["stock_name"] for r in
+                client.table("holdings").select("stock_name, portfolio_id").execute().data or []
+                if int(r.get("portfolio_id") or 1) in lak]
+        watch = [r["stock_name"] for r in
+                 client.table("watchlist").select("stock_name, portfolio_id").execute().data or []
                  if int(r.get("portfolio_id") or 1) in lak]
-        names += [r["stock_name"] for r in
-                  client.table("watchlist").select("stock_name, portfolio_id").execute().data or []
-                  if int(r.get("portfolio_id") or 1) in lak]
     except Exception as ex:
         print(f"⚠️ [routing] could not read Lakshmi's holdings/watchlist: {ex}")
         return None
-    cov = {t for t in (extract_yf_ticker(n) for n in names) if t}
-    _COVER.update(at=time.time(), set=cov)
-    return cov
+    val = ({t for t in map(extract_yf_ticker, hold) if t},
+           {t for t in map(extract_yf_ticker, watch) if t})
+    _COVER.update(at=time.time(), val=val)
+    return val
 
 
-def route_group(pf, stock_name, client, watch: bool = False):
-    """Owner group for one holding/watchlist row, or None when it must not route.
-    'vishal': holdings only, and only names Lakshmi's group doesn't already get.
-    If Lakshmi's lists can't be read, send anyway (a duplicate beats a lost alert)."""
+def route_group(pf, stock_name, client, watch: bool = False, news: bool = False):
+    """Owner group for one holding/watchlist row, or None when it must not route
+    (see the rules above). If Lakshmi's lists can't be read, send anyway — a
+    duplicate beats a lost alert."""
     grp = PF_GROUP.get(int(pf or 1), "vishal")
     if grp != "vishal":
         return grp
-    if watch:
-        return None
     cov = _lakshmi_covered(client)
-    if cov is not None and extract_yf_ticker(stock_name) in cov:
+    if cov is None:
+        return grp
+    held, watched = cov
+    t = extract_yf_ticker(stock_name)
+    if t in held:
+        return None
+    if (watch or news) and t in watched:
         return None
     return grp
 
@@ -3070,7 +3080,7 @@ def run_filings(nse_only: bool = False):
 
     scope = {}   # sym -> {exch, company, name, groups:set}
     def _add(nm, pf, watch=False):
-        grp = route_group(pf, nm, client, watch=watch)
+        grp = route_group(pf, nm, client, watch=watch, news=True)
         if grp is None:
             return
         m = re.search(r"\((X(?:NSE|BOM)):([^)]+)\)", str(nm))
@@ -3401,7 +3411,7 @@ def run_deals():
     nse_scope, bse_scope = {}, {}   # symbol / scrip-code -> {name, groups:set}
     def add(nm, pf, watch=False):
         s_ = str(nm)
-        grp = route_group(pf, nm, client, watch=watch)
+        grp = route_group(pf, nm, client, watch=watch, news=True)
         if grp is None:
             return
         mn = re.search(r"\(XNSE:([^)]+)\)", s_)

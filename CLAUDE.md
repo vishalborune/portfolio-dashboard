@@ -215,18 +215,22 @@ or one person's alert can suppress another's.
 (alerts.py) — Vishal (portfolio 1, "vishal" group) opted OUT; his data still shows
 on his dashboard and he can get the email digest, but no Telegram. So an alert
 scoped only to the "vishal" group is computed then dropped at the send gate.
-**VISHAL'S OWN INDIA GROUP "Vishal Portfolio Alerts", chat -5218769622 (30-Nov-2026, Vishal: "just do the stocks that are exclusive to
-mine ... rather than double-sending").** `alerts.route_group` is the single routing rule at
+**VISHAL'S OWN INDIA GROUP "Vishal Portfolio Alerts", chat -5218769622 (30-Nov-2026).** One copy
+of every alert, never the same message in both groups. `alerts.route_group` is the single rule at
 every holding/watchlist→group mapping (states, volume, adds, stops, 10wEMA, watchlist
-entries/support/5EMA, filings, deals): the "vishal" group gets ONLY his HOLDINGS that
-Lakshmi's group doesn't already cover (not held by pf2/pf3, not on their watchlist); pf1's
-watchlist never routes ("Watchlist, we will maintain it on Lakshmi itself"). States are still
-computed and stored for every pf1 row, only the alert is skipped. The group is switched on
+entries/support/5EMA, filings, deals). For the "vishal" group: (a) his HOLDINGS get position
+alerts unless Lakshmi or Abinaya also HOLD the stock (then Lakshmi's group sends the same state/
+volume alerts); Lakshmi merely WATCHING it does not suppress them ("When I have it in my portfolio,
+let the portfolio alerts keep coming through"); (b) his own WATCHLIST (pf1) gets watchlist alerts
+unless Lakshmi's group holds or watches the name ("two watchlists"); (c) FILINGS and DEALS go once:
+to Lakshmi's group if it holds or watches the stock, else to his (`news=True`). Known overlap: a
+name he holds that Lakshmi watches can fire his "add zone" and Lakshmi's "2nd-tranche entry" on the
+same day (different meaning, kept). Co-held names' loss stop uses Lakshmi/Abinaya's cost, not his.
+States are still computed and stored for every pf1 row, only the alert is skipped. The group is on
 only when `notify.GROUP_CHAT_IDS["vishal"]` (env `TELEGRAM_CHAT_ID_VISHAL`) is set, and
-`chat_id_for_group("vishal")` NEVER falls back to the default chat (Lakshmi's group). If
-Lakshmi's lists can't be read it routes anyway (a duplicate beats a lost alert). Morning
-brief/levels, shareholding alerts and the digest teaser stay Lakshmi-only; Vishal's digest
-stays email.
+`chat_id_for_group("vishal")` NEVER falls back to the default chat (Lakshmi's group). If Lakshmi's
+lists can't be read it routes anyway (a duplicate beats a lost alert). Morning brief/levels,
+shareholding alerts and the digest teaser stay Lakshmi-only; Vishal's digest stays email.
 **This is exactly why filings must union ALL holders' groups per symbol** — a
 stock held by both Vishal and Lakshmi must not be scoped to {vishal} alone (that
 was the 23-Jul filings bug: Vishal's holdings row processed first → Lakshmi
