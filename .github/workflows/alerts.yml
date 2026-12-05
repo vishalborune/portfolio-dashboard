@@ -122,9 +122,13 @@ on:
         default: false
 
 jobs:
+  # states / deals / eod-entries / bhavcopy / audit also run on a PLAIN manual run, but
+  # skip any run whose tick-box is single-purpose (05-Dec-2026: a Saturday snapshot
+  # refresh re-sent Friday's 4 volume alerts, because their dedup is per calendar day).
+  # When adding a new single-purpose tick-box, add it to all five conditions.
   states:
     # the setups button runs the scanner alone — not every alert job with it
-    if: github.event.schedule == '17 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true')
+    if: github.event.schedule == '17 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true' && github.event.inputs.refresh_snapshot_now != 'true' && github.event.inputs.send_digest_now != 'true' && github.event.inputs.send_vishal_digest_now != 'true' && github.event.inputs.send_lakshmi_digest_now != 'true' && github.event.inputs.us_check != 'true' && github.event.inputs.us_backfill != 'true' && github.event.inputs.us_filings_now != 'true' && github.event.inputs.send_us_digest_now != 'true' && github.event.inputs.run_filings_now != 'true' && github.event.inputs.run_index_backfill != 'true' && github.event.inputs.run_symbol_check != 'true' && github.event.inputs.run_fast_poll_now != 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -166,7 +170,7 @@ jobs:
     # Bulk/block deals in stocks you hold or watch. 21:15 IST — after NSE
     # publishes the daily deal CSVs (EOD data; no intraday feed exists).
     # the setups button runs the scanner alone — not every alert job with it
-    if: github.event.schedule == '45 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true')
+    if: github.event.schedule == '45 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true' && github.event.inputs.refresh_snapshot_now != 'true' && github.event.inputs.send_digest_now != 'true' && github.event.inputs.send_vishal_digest_now != 'true' && github.event.inputs.send_lakshmi_digest_now != 'true' && github.event.inputs.us_check != 'true' && github.event.inputs.us_backfill != 'true' && github.event.inputs.us_filings_now != 'true' && github.event.inputs.send_us_digest_now != 'true' && github.event.inputs.run_filings_now != 'true' && github.event.inputs.run_index_backfill != 'true' && github.event.inputs.run_symbol_check != 'true' && github.event.inputs.run_fast_poll_now != 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -187,7 +191,7 @@ jobs:
     # The ONLY entry check for SME names (EOD data is fine per Lakshmi) + a final
     # mainboard pass. 20:20 IST. Also runs on a manual dispatch (quick, harmless).
     # the setups button runs the scanner alone — not every alert job with it
-    if: github.event.schedule == '50 14 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true')
+    if: github.event.schedule == '50 14 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true' && github.event.inputs.refresh_snapshot_now != 'true' && github.event.inputs.send_digest_now != 'true' && github.event.inputs.send_vishal_digest_now != 'true' && github.event.inputs.send_lakshmi_digest_now != 'true' && github.event.inputs.us_check != 'true' && github.event.inputs.us_backfill != 'true' && github.event.inputs.us_filings_now != 'true' && github.event.inputs.send_us_digest_now != 'true' && github.event.inputs.run_filings_now != 'true' && github.event.inputs.run_index_backfill != 'true' && github.event.inputs.run_symbol_check != 'true' && github.event.inputs.run_fast_poll_now != 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -462,7 +466,7 @@ jobs:
     # best-effort by design -- see bhavcopy.py for the degrade-gracefully
     # logic (missing day just gets skipped, never breaks the workflow).
     # the setups button runs the scanner alone — not every alert job with it
-    if: github.event.schedule == '30 14 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true')
+    if: github.event.schedule == '30 14 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true' && github.event.inputs.refresh_snapshot_now != 'true' && github.event.inputs.send_digest_now != 'true' && github.event.inputs.send_vishal_digest_now != 'true' && github.event.inputs.send_lakshmi_digest_now != 'true' && github.event.inputs.us_check != 'true' && github.event.inputs.us_backfill != 'true' && github.event.inputs.us_filings_now != 'true' && github.event.inputs.send_us_digest_now != 'true' && github.event.inputs.run_filings_now != 'true' && github.event.inputs.run_index_backfill != 'true' && github.event.inputs.run_symbol_check != 'true' && github.event.inputs.run_fast_poll_now != 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -583,7 +587,7 @@ jobs:
     # Scheduled AFTER bhavcopy (20:30 IST) so SME closes for the day exist.
     # Also runs on manual dispatch so the first journal entry can be tested.
     # the setups button runs the scanner alone — not every alert job with it
-    if: github.event.schedule == '0 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true')
+    if: github.event.schedule == '0 15 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_setups_now != 'true' && github.event.inputs.ca_sync_now != 'true' && github.event.inputs.list_telegram_chats != 'true' && github.event.inputs.telegram_test_us != 'true' && github.event.inputs.telegram_test_vishal != 'true' && github.event.inputs.refresh_snapshot_now != 'true' && github.event.inputs.send_digest_now != 'true' && github.event.inputs.send_vishal_digest_now != 'true' && github.event.inputs.send_lakshmi_digest_now != 'true' && github.event.inputs.us_check != 'true' && github.event.inputs.us_backfill != 'true' && github.event.inputs.us_filings_now != 'true' && github.event.inputs.send_us_digest_now != 'true' && github.event.inputs.run_filings_now != 'true' && github.event.inputs.run_index_backfill != 'true' && github.event.inputs.run_symbol_check != 'true' && github.event.inputs.run_fast_poll_now != 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
