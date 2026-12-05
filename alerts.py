@@ -4102,6 +4102,39 @@ def _digest_scorecard_box(client, pf_ids, today) -> str:
               f"a 40% win rate with 4× bigger wins is a healthy trend-following book.</p>")
 
 
+def _sale_close(client, tk, today):
+    """Latest close for a name sold this week (the sales box's "Close" column).
+    A sold name leaves the tracked universe the moment it is marked sold, so the
+    nightly store skips it and our table stops a session or more early. Plain
+    close_on then took that stale row as "today's" close (05-Dec-2026: Astra
+    Microwave, sold 03-Dec, showed the 02-Dec close ₹1,716.80 as "Close 04 Dec").
+    So: find the newest day the store has written, use our row for that day if it
+    exists, else the exchange's own file for that day; close_on only as a fallback."""
+    import fy_tracker
+    try:
+        last = (client.table("sme_daily_prices").select("price_date")
+                .lte("price_date", today.isoformat())
+                .order("price_date", desc=True).limit(1).execute().data or [])
+        newest = date.fromisoformat(str(last[0]["price_date"])[:10]) if last else None
+    except Exception as ex:
+        print(f"(digest sales: newest stored day unreadable: {ex})")
+        newest = None
+    if newest and (tk.endswith(".NS") or tk.endswith(".BO")):
+        try:
+            r = (client.table("sme_daily_prices").select("close").eq("ticker", tk)
+                 .eq("price_date", newest.isoformat()).limit(1).execute().data or [])
+            if r:
+                return float(r[0]["close"])
+            key = fy_tracker._scrip_code(tk) if tk.endswith(".BO") else tk
+            px = (fy_tracker._file_closes(newest) or {}).get(key)
+            if px:
+                return float(px)
+            print(f"(digest sales: {tk} not in the {newest} exchange file; falling back)")
+        except Exception as ex:
+            print(f"(digest sales: {tk} close for {newest} failed: {ex})")
+    return fy_tracker.close_on(client, tk, today)
+
+
 def _digest_sales_box(client, pf_ids, today) -> str:
     """Every sale in the last 7 days: when, at what price, the close at the end of
     the week, the profit booked and the REASON (from the trade journal). Built
@@ -4144,7 +4177,7 @@ def _digest_sales_box(client, pf_ids, today) -> str:
         tk = fy_tracker.ticker_of(r["stock_name"])
         d = date.fromisoformat(str(r["sale_date"])[:10])
         sp = float(r.get("selling_price") or 0)
-        close = fy_tracker.close_on(client, tk, today) if tk else None
+        close = _sale_close(client, tk, today) if tk else None
         if close and sp:
             ch = (close / sp - 1) * 100
             since = (f"<span style='color:{'#16a34a' if ch <= 0 else '#d97706'}'>{ch:+.1f}%</span>")

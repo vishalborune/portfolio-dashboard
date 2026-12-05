@@ -656,7 +656,10 @@ switch sources without disclosure.
   FY block inside each section stays; Vishal hadn't spotted it there.)
   (2) **💼 Sales this week** — from REALISED (so a sale with no journal entry still shows,
   flagged "no reason logged" in amber): sold on, qty, sold at, the week-end close
-  (`fy_tracker.close_on` — works for names no longer held), since-sale % (green = fell
+  (`alerts._sale_close`: our row for the newest stored day, else that day's exchange file.
+  A sold name drops out of the nightly store, so plain `close_on` returned a STALE close
+  labelled as the week-end one; 05-Dec-2026 Astra showed 02-Dec's ₹1,716.80 as "Close 04
+  Dec" and Sakar a 27-Nov close), since-sale % (green = fell
   after the sale), P&L on the trade, journal reason + notes. The old one-line "sold @"
   entries left the journal box, which is now "📓 Exit audits" (30/60/90-day verdicts).
   (3) **🧮 Trading scorecard** — `metrics.trade_stats` on FY closed trades. Avg win/loss
