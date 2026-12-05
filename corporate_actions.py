@@ -179,6 +179,7 @@ EXPLAINED_STEPS = {
     ("RKLB", "2024-11-13"): "real move: no split on record",
     ("RKLB", "2025-01-21"): "real move: no split on record",
     ("RKLB", "2026-05-08"): "real move: no split on record",
+    ("NVDA", "2026-11-23"): "real move: +31.5% rebound after the 20-Nov fall; Yahoo matches, no split on record",
 }
 
 GAP_THRESHOLD_PCT = 25.0   # a >25% overnight close move == probable split/bonus
