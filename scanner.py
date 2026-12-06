@@ -758,6 +758,31 @@ def track(client, panel: pd.DataFrame, last: pd.Timestamp, logged: list):
     return failures, retests, ("📊 <b>Scorecard</b> (from the post-day close) — " + " | ".join(parts)) if parts else ""
 
 
+def _beat_block(logged: list, last: pd.Timestamp) -> str:
+    """Saturday: the setups whose 4-week result came due this week and beat the index
+    (Vishal 06-Dec-2026: "just the summary of what did better than the index").
+    A post's 4-week mark falls in exactly one week, so each name is listed once, ever."""
+    import html as H
+    w = SCORE_WEEKS[0]
+    batch = [r for r in logged if r.get(f"ret_{w}w") is not None and r.get(f"bench_{w}w") is not None
+             and 7 * w <= (last - pd.Timestamp(r["posted_on"])).days < 7 * w + 7]
+    if not batch:
+        return ""
+    lead = lambda r: float(r[f"ret_{w}w"]) - float(r[f"bench_{w}w"])  # noqa: E731
+    won = sorted((r for r in batch if lead(r) > 0), key=lead, reverse=True)
+    d0 = min(pd.Timestamp(r["posted_on"]) for r in batch)
+    d1 = max(pd.Timestamp(r["posted_on"]) for r in batch)
+    span = f"{d0:%d %b}" if d0 == d1 else f"{d0:%d %b}–{d1:%d %b}"
+    head = (f"🏆 <b>Beat the index</b> — {w} weeks after posting (posted {span}): "
+            f"{len(won)} of {len(batch)}")
+    if not won:
+        return head + "\nNone of this batch beat the index."
+    return head + "\n" + "\n".join(
+        f"• <b>{H.escape(r.get('name') or r['symbol'], quote=False)}</b> ({r['symbol']}) — "
+        f"{LABEL[r['setup']].split(' ', 1)[1]} · {float(r[f'ret_{w}w']):+.1f}% vs SC250 "
+        f"{float(r[f'bench_{w}w']):+.1f}%" for r in won)
+
+
 def _fmt_tracking(failures, retests) -> list:
     import html as H
     out = []
@@ -891,6 +916,13 @@ def run(mode: str | None = None, force: bool = False) -> int:
     extra = _fmt_tracking(failures, retests)
     if mode == "weekly" and score_line:
         extra.append(score_line)
+    if mode == "weekly":
+        try:
+            beat = _beat_block(logged, last)
+            if beat:
+                extra.append(beat)
+        except Exception as e:                    # a summary box must never cost the list
+            print(f"  ⚠️ beat-the-index block skipped: {type(e).__name__}: {e}")
     if mode == "weekly":
         show = [x for shown, _, _ in _weekly_show(picked).values() for x in shown]
     else:

@@ -1522,6 +1522,7 @@ Finds NEW stocks to enter (not our holdings) and posts them to the **"New Stock 
   - ❌ a stop-hit note (once);
   - 🔁 "retest holding" when a breakout comes back to within 2% of its entry on <1× volume, 4–30 days after posting;
   - 4/8/13-week returns from the post-day close vs the SC250 ETF, summarised in Saturday's 📊 line once ≥5 are scored.
+  - 🏆 "Beat the index" (`_beat_block`, Vishal 06-Dec-2026): under the 📊 line, the setups whose 4-week mark fell in the week just ended (posted 28–34 days before Friday) and beat the index: name, symbol, setup, return vs SC250, best first. Each post lands in exactly one week, so a name is listed once; a skipped Saturday run skips that batch.
 
   The table also dedups a re-run (same day + mode = skip). Without the table the job still posts but logs nothing and warns.
 - **Needs a one-time table:**
