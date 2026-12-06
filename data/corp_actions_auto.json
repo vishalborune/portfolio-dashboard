@@ -35,6 +35,13 @@
 "source": "NSE"
 },
 {
+"ticker": "SKMEGGPROD.NS",
+"ex": "2026-01-12",
+"factor": 2.0,
+"subject": "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 5/- Per Share",
+"source": "NSE"
+},
+{
 "ticker": "GOODLUCK.NS",
 "ex": "2026-08-21",
 "factor": 3.0,
