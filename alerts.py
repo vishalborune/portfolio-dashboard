@@ -301,6 +301,27 @@ def _gap_hold(client, ticker: str):
     return _GAP_HOLD[key]
 
 
+# WATCHLIST: ONLY THE 21-DMA (Vishal 07-Dec-2026, both groups): "5,10 ema touches
+# for watchlist stocks not needed.. only 20 is enough". Switched OFF, not deleted:
+#   - the 10-DMA "1st tranche" zone alert   (check_watchlist_entries)
+#   - the 5-day EMA bounce alert            (check_ema5_touch)
+# Still firing for watchlist names: the 21-DMA zone, target price and support.
+# Holdings are untouched (they only ever had the 21-DMA add + the 10-WEEK EMA).
+# Set a flag back to True to restore that alert exactly as it was.
+WATCHLIST_TRANCHE1_ALERTS = False
+WATCHLIST_EMA5_ALERTS = False
+
+_NOTED = set()
+
+
+def _note_once(key: str, msg: str):
+    """Print a 'this alert is switched off' line once per process, so the 60s
+    poller says it at start-up without repeating it every cycle."""
+    if key not in _NOTED:
+        _NOTED.add(key)
+        print(msg)
+
+
 def check_watchlist_entries(client, price_fn=None):
     """Watchlist ENTRY alerts (added 17-Jul-2026) — the mirror image of the
     exit-side state alerts. Sweeps every portfolio's watchlist hourly:
@@ -314,6 +335,10 @@ def check_watchlist_entries(client, price_fn=None):
     rows = _wl(client, "*")
     if not rows:
         return
+    zones_on = ("TRANCHE 1", "TRANCHE 2") if WATCHLIST_TRANCHE1_ALERTS else ("TRANCHE 2",)
+    if not WATCHLIST_TRANCHE1_ALERTS:
+        _note_once("wl_t1", "[watchlist] 10-DMA (1st tranche) alert is OFF "
+                            "— 21-DMA, target and support alerts still active")
 
     today_iso = date.today().isoformat()
     try:
@@ -384,7 +409,7 @@ def check_watchlist_entries(client, price_fn=None):
             # TRANCHE 2 on a name we already hold is the holding ADD21 alert's
             # job — firing both is one event, two pings.
             dup_of_holding_add = (zone == "TRANCHE 2" and (ticker, grp) in held)
-            if (zone in ("TRANCHE 1", "TRANCHE 2") and not dup_of_holding_add
+            if (zone in zones_on and not dup_of_holding_add
                     and (ticker, grp, "ZONE") not in already):
                 which = ("1st tranche (10DMA {}{:,.2f})".format(_cur(), d["10DMA"])
                          if zone == "TRANCHE 1"
@@ -860,7 +885,13 @@ def check_ema5_touch(client, prices: dict):
       • uptrend  — CMP above the 21-DMA (only meaningful in an uptrend)
     That captures both a pullback-to-5EMA bounce and a cross-up through it, but
     excludes stocks merely loitering on the line (no dip, or no jump) and anything
-    not trending. Dedup kind EMA5, once/stock/group/day."""
+    not trending. Dedup kind EMA5, once/stock/group/day.
+
+    SWITCHED OFF 07-Dec-2026 (WATCHLIST_EMA5_ALERTS) — watchlist is 21-DMA only."""
+    if not WATCHLIST_EMA5_ALERTS:
+        _note_once("wl_ema5", "[watchlist] 5-day EMA bounce alert is OFF "
+                              "(WATCHLIST_EMA5_ALERTS)")
+        return
     rows = _wl(client, "stock_name, portfolio_id")
     if not rows:
         return
@@ -4274,6 +4305,9 @@ def run_morning_levels():
       • uptrend  — close above the 21-DMA (same gate as check_ema5_touch)
       • near     — within MORNING_NEAR_PCT of the 5-DMA or 10-DMA, so an order
                    placed there has a real chance of filling today
+    Those two are the HOLDINGS section. The WATCHLIST section shows the 21-DMA
+    only (Vishal 07-Dec-2026): names from MORNING_NEAR_PCT above the line down to
+    TOUCH_BAND below it, with the 21-DMA rupee level.
     Sorted nearest-first. SILENT when nothing qualifies. Dedup marker in
     entry_alert_log ('__morning_levels__') so worker + backstop can't double-send.
     """
@@ -4317,7 +4351,22 @@ def run_morning_levels():
             continue
         close, e5, e10, e21 = (lv.get("ref_close"), lv.get("ema5"),
                                lv.get("ema10"), lv.get("ema21"))
-        if not (close and e5 and e10):
+        if not close:
+            continue
+        if t not in hold_names:
+            # WATCHLIST: where it sits against the 21-DMA only (Vishal 07-Dec-2026).
+            # Same floor as the entry-zone classifier: more than TOUCH_BAND under
+            # the line is "below 21-DMA, wait for repair", not an order level.
+            if not e21:
+                continue
+            d21 = (close - e21) / e21 * 100
+            if d21 > MORNING_NEAR_PCT or d21 < -signals.TOUCH_BAND * 100:
+                continue
+            rows["watch"].append((abs(d21),
+                                  f"• <b>{html.escape(nm)}</b>  ₹{close:,.1f}\n"
+                                  f"   21DMA <b>₹{e21:,.1f}</b> ({d21:+.1f}%)"))
+            continue
+        if not (e5 and e10):
             continue
         if e21 and close <= e21:          # not trending up — skip
             continue
@@ -4326,19 +4375,18 @@ def run_morning_levels():
         near = min(abs(d5), abs(d10))
         if near > MORNING_NEAR_PCT:
             continue
-        bucket = "hold" if t in hold_names else "watch"
-        rows[bucket].append((near, nm, close, e5, d5, e10, d10))
+        rows["hold"].append((near,
+                             f"• <b>{html.escape(nm)}</b>  ₹{close:,.1f}\n"
+                             f"   5DMA <b>₹{e5:,.1f}</b> ({d5:+.1f}%) · "
+                             f"10DMA <b>₹{e10:,.1f}</b> ({d10:+.1f}%)"))
 
     if not rows["hold"] and not rows["watch"]:
-        print("(morning levels: nothing near the 5/10-DMA today)")
+        print("(morning levels: no holding near the 5/10-DMA, no watchlist name "
+              "near the 21-DMA today)")
         return
 
     def _fmt(group):
-        out = []
-        for _, nm, close, e5, d5, e10, d10 in sorted(group)[:MORNING_MAX_PER_SECTION]:
-            out.append(f"• <b>{html.escape(nm)}</b>  ₹{close:,.1f}\n"
-                       f"   5DMA <b>₹{e5:,.1f}</b> ({d5:+.1f}%) · "
-                       f"10DMA <b>₹{e10:,.1f}</b> ({d10:+.1f}%)")
+        out = [line for _, line in sorted(group)[:MORNING_MAX_PER_SECTION]]
         # never truncate silently — say what was left out (nearest-first, so the
         # dropped ones are the furthest from the line)
         if len(group) > MORNING_MAX_PER_SECTION:
@@ -4347,12 +4395,13 @@ def run_morning_levels():
         return out
 
     parts = [f"📈 <b>Morning levels · {date.today():%d %b}</b>\n"
-             f"<i>Uptrend names within {MORNING_NEAR_PCT:g}% of the 5/10-DMA — "
-             f"order levels off last close</i>"]
+             f"<i>Order levels off last close, within {MORNING_NEAR_PCT:g}% of the line</i>"]
     if rows["hold"]:
-        parts.append("📌 <b>Holdings</b>\n" + "\n".join(_fmt(rows["hold"])))
+        parts.append("📌 <b>Holdings</b> · uptrend, near the 5/10-DMA\n"
+                     + "\n".join(_fmt(rows["hold"])))
     if rows["watch"]:
-        parts.append("👀 <b>Watchlist</b>\n" + "\n".join(_fmt(rows["watch"])))
+        parts.append("👀 <b>Watchlist</b> · near the 21-DMA\n"
+                     + "\n".join(_fmt(rows["watch"])))
     body = "\n\n".join(parts)
 
     chat = chat_id_for_group("lakshmi")

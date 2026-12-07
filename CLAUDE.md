@@ -462,6 +462,15 @@ switch sources without disclosure.
   **watchlist dashboard also shows a `% vs 5DMA` column** (02-Aug-2026) next to
   10/21 — `signals.daily_entry_state`/`entry_states_for_watchlist` carry it (the
   alert is Telegram; this is the on-screen view Lakshmi expected to see).
+- **WATCHLIST ALERTS ARE 21-DMA ONLY (Vishal 07-Dec-2026, both groups):** *"5,10 ema touches
+  for watchlist stocks not needed.. only 20 is enough"* (he confirmed "21"). Switched OFF, not
+  deleted: `alerts.WATCHLIST_TRANCHE1_ALERTS = False` (the 10-DMA "1st tranche" zone alert) and
+  `alerts.WATCHLIST_EMA5_ALERTS = False` (the 5-day EMA bounce above). Each prints one "is OFF"
+  line per process. Still firing for watchlist names: the 21-DMA zone, target price, support.
+  The 08:45 morning message keeps its Holdings section on the 5/10-DMA, but its **Watchlist
+  section now shows the 21-DMA level** (names from `MORNING_NEAR_PCT` above the line to
+  `TOUCH_BAND` below it). Dashboard columns (% vs 5/10/21) are unchanged. Side effect: a 10-DMA
+  touch no longer uses up the day's ZONE dedup, so a 21-DMA touch later that day still alerts.
 - **States + risk stops moved to ONCE DAILY, evening (Lakshmi 15-Aug-2026)**: he
   wants state changes and stop-losses once a day, not hourly/per-minute. `states`
   cron is now a single **~20:47 IST weekday** run (was hourly 09:12–15:12 plus a
